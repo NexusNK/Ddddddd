@@ -1,0 +1,66 @@
+
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Preparar dependencias
+        run: |
+          npm install --no-audit --no-fund
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 --no-audit --no-fund
+
+      - name: Verificar archivos del juego
+        run: |
+          mkdir -p www/vendor www/css www/js www/data
+
+          cp node_modules/three/build/three.min.js www/vendor/
+          cp node_modules/pako/dist/pako.min.js www/vendor/
+
+          cp index.html www/
+          cp styles.css www/css/
+
+          cp main.js ui-menu.js www/js/
+
+          cp world-map.js atlas-assets.js war-data.js www/data/
+
+          echo "Archivos preparados:"
+          find www -type f
+
+      - name: Crear proyecto Android
+        run: |
+          npx cap init "Mundo 4399km" com.nexusnk.mundo --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Compilar APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace --no-daemon
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mundo-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
